@@ -1,28 +1,46 @@
-import React from 'react'
-import Card from './Card'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import api, { getErrorMessage } from '../lib/axios'
+import { useAuth } from "../context/auth"
 
 const Advertisement = () => {
+  const { user, updateUser } = useAuth()
+  const [syncing, setSyncing] = useState(false)
+  const [error, setError] = useState('')
+
+  const refreshProfile = async () => {
+    setSyncing(true)
+    setError('')
+    try {
+      const { data } = await api.get('/api/users/me')
+      updateUser(data)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not refresh your profile.'))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
-    <div className='sticky-top-18'>
-      <Card padding={0}>
-        <div className='relative h-25'>
-            <div className='relative w-full h-22 rounded-md'>
-                <img src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBtyLBRzDC-axfnkii1lFyj62AjSr0mkSBbw&s' 
-                className='rounded-t-md h-full w-full' />
-            </div>
-            <div className='absolute top-14 left-[40%] z-10'>
-                <img src='https://static.vecteezy.com/system/resources/previews/000/439/863/non_2x/vector-users-icon.jpg'
-                className='rounded-full b-2 h-14 w-14 border-white cursor-pointer' />
-            </div>
+    <div>
+      <div className="bg-white border border-gray-300 rounded-md p-5 text-center">
+        <div className="text-sm font-semibold mb-1">{user?.name || 'Your profile'}</div>
+        <div className="text-sm text-gray-600 mb-3">
+          {user?.skills?.length ? `Skills: ${user.skills.slice(0, 4).join(', ')}` : 'Add your skills so people can find you.'}
         </div>
-
-        <div className='px-5 my-5 mx-auto'>
-            <div className='text-sm font-semibold text-center'>Abc</div>
-            <div className='text-sm my-3 text-center'>Get the Latest job and Industry news</div>
-            <div className='text-sm my-1 border-1 text-center p-2 rounded-2xl font-bold border-blue-950 text-white bg-blue-800 cursor-pointer'>Explore</div>
-        </div>
-
-      </Card>
+        {error && <div className="text-xs text-red-600 mb-2">{error}</div>}
+        <Link to="/profile" className="block text-sm border border-blue-950 p-2 rounded-2xl font-bold text-white bg-blue-800 hover:bg-blue-900">
+          Open my profile
+        </Link>
+        <button
+          type="button"
+          onClick={refreshProfile}
+          disabled={syncing}
+          className="mt-2 w-full text-sm border border-gray-300 p-2 rounded-2xl text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+        >
+          {syncing ? 'Refreshing...' : 'Refresh profile data'}
+        </button>
+      </div>
     </div>
   )
 }

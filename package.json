@@ -1,14 +1,21 @@
 {
-  "name": "server",
+  "name": "global-connect-networking-platform",
   "version": "1.0.0",
+  "description": "Global Connect - MERN networking platform (Express API + React SPA)",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon server.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "build": "npm --prefix frontend install --include=dev --no-audit --no-fund && npm --prefix frontend run build",
+    "test": "node tests/api.test.js",
+    "test:e2e": "node tests/browser.e2e.js",
+    "lint": "npm --prefix frontend run lint"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "bcryptjs": "^3.0.2",
     "cloudinary": "^1.41.3",

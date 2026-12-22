@@ -1,21 +1,24 @@
-import React from 'react'
-import CloseIcon from '@mui/icons-material/Close';
+import CloseIcon from "@mui/icons-material/Close";
 
-const Modal = (props) => {
+const Modal = ({ title, closeModal, children }) => {
   return (
-    <div className='bg-black/50 fixed top-0 left-0 inset-0 z-20 flex justify-center items-center'>
-        <div className='w-[95%] md:w-[50%] h-[500px] bg-white rounded-xl p-10'>
-            <div className='flex justify-between'>
-                <div className='flex gap-4 items-center'>
-
-                    <div className='text-2xl'>{props.title}</div>
-                </div>
-                <div onClick={()=>props.closeModal()} className='cursor-pointer'><CloseIcon/></div>
-            </div>
-                {props.children}
+    <div
+      className="bg-black/50 fixed inset-0 z-50 flex justify-center items-center p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) closeModal();
+      }}
+    >
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-xl p-6 sm:p-8">
+        <div className="flex justify-between items-center mb-2">
+          <div className="text-2xl">{title}</div>
+          <button type="button" onClick={closeModal} className="cursor-pointer p-1 hover:bg-gray-100 rounded-full" aria-label="Close modal">
+            <CloseIcon />
+          </button>
         </div>
+        {children}
+      </div>
     </div>
-  ) 
-}
+  );
+};
 
-export default Modal
+export default Modal;

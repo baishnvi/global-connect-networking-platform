@@ -1,23 +1,30 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+
+const safeEqual = (a = '', b = '') => {
+  const bufA = Buffer.from(String(a));
+  const bufB = Buffer.from(String(b));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+};
 
 // admin authentication middleware
 const authAdmin = async (req, res, next) => {
   try {
-    const { atoken } = req.headers;
-    if (!atoken) {
-      return res.json({ success: false, message: 'Not Authorized Login Again' });
+    const token = req.headers.atoken || (req.headers.authorization || '').split(' ')[1];
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Not Authorized, Login Again' });
     }
 
-    const token_decode = jwt.verify(atoken, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (token_decode.email !== process.env.ADMIN_EMAIL) {
-      return res.json({ success: false, message: 'Not Authorized Login Again' });
+    if (!decoded.isAdmin || !safeEqual(decoded.email, process.env.ADMIN_EMAIL || '')) {
+      return res.status(403).json({ success: false, message: 'Not Authorized, Login Again' });
     }
 
-    next();
+    return next();
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    return res.status(401).json({ success: false, message: 'Not Authorized, Login Again' });
   }
 };
 

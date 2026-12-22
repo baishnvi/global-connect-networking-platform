@@ -1,185 +1,105 @@
-// import React from 'react'
-// import InsertPhotoIcon from '@mui/icons-material/InsertPhoto';
-
-// const AddModal = () => {
-
-//   return (
-//     <div>
-//       <div className='flex gap-4 items-center'>
-//         <div className='relative'>
-//             <img className='w-15 h-15 rounded-full' alt='Img' 
-//             src={'https://static.vecteezy.com/system/resources/previews/000/439/863/non_2x/vector-users-icon.jpg'}/>
-//         </div>
-//         <div className='text-2xl'>User 1</div>
-//       </div>
-
-//       <div>
-//         <textarea cols={50} rows={5} placeholder="What do you want to talk about?" className='my-3 outline-0 text-xl p-2'></textarea>
-//       </div>
-//       <div>
-//         <img className='w-20 h-20 rounded-xl ' src='https://www.researchgate.net/publication/301228264/figure/fig1/AS:350333063712768@1460537319812/Social-media-networks-Sourcehttp-wwwcyberneticsltdcom-services-w.png' />
-//       </div>
-
-//       <div className='flex justify-between'>
-//         <div className='my-2'>
-//             <label className='cursor-pointer ' htmlFor='inputFile'><InsertPhotoIcon sx={{color:"green"}}/></label>
-//             <input type='file' className='hidden' id='inputFile' />
-//         </div>
-//         <div className='bg-blue-950 text-white py-1 px-3 cursor-pointer rounded-2xl h-fit items-center'>Post</div>
-//       </div>
-//     </div>
-//   )
-// }
-
-// export default AddModal
-
-
-import  { useState } from "react";
+import { useState } from "react";
 import InsertPhotoIcon from "@mui/icons-material/InsertPhoto";
-import api from "../lib/axios";
-import { useEffect } from "react";
-import {jwtDecode} from "jwt-decode"; // npm install jwt-decode
+import api, { getErrorMessage } from "../lib/axios";
+import { useAuth } from "../context/auth";
 
-const AddModal = () => {
-  const [profile, setProfile] = useState(null);
-   const [content, setContent] = useState("");
+const AddModal = ({ onCreated, onClose }) => {
+  const { user } = useAuth();
+  const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
-  
-    const getUserProfile = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          console.error("No token found");
-          return;
-        }
-  
-        // Decode token to get userId
-        const decoded = jwtDecode(token);
-        const userId = decoded.id; // matches your backend `jwt.sign({ id })`
-  
-        const res = await api.get(`/api/users/${userId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-  
-        setProfile(res.data);
-      } catch (error) {
-        console.error("Error fetching profile:", error);
-      }
-    };
-  
-    useEffect(() => {
-      getUserProfile();
-    }, []);
-  
-    if (!profile) {
-      return <div>Loading...</div>;
-    }
- 
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  // Handle file select
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0] || null;
+    if (file && file.size > 5 * 1024 * 1024) {
+      setError("Image is too large (max 5 MB).");
+      e.target.value = "";
+      return;
+    }
+    setError("");
     setImageFile(file);
     if (file) {
       setPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setPreviewUrl("");
     }
   };
 
-  // Handle post submit
   const handlePost = async () => {
-    if (!content && !imageFile) {
-      alert("Please enter content or select an image.");
+    if (submitting) return;
+    if (!content.trim() && !imageFile) {
+      setError("Please enter some content or select an image.");
       return;
     }
 
+    setSubmitting(true);
+    setError("");
     try {
       const formData = new FormData();
-      formData.append("content", content);
-      if (imageFile) {
-        formData.append("image", imageFile);
-      }
+      formData.append("content", content.trim());
+      if (imageFile) formData.append("image", imageFile);
 
-      const token = localStorage.getItem("token"); // Assuming JWT stored here
+      // Axios sets the multipart boundary automatically for FormData.
+      const { data } = await api.post("/api/posts", formData);
 
-      const res = await api.post(
-        "api/posts/", // Your API endpoint
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      console.log("Post created:", res.data);
-      alert("Post created successfully!");
       setContent("");
       setImageFile(null);
       setPreviewUrl("");
-    } catch (error) {
-      console.error("Error creating post:", error);
-      alert("Failed to create post.");
+      if (onCreated) onCreated(data);
+      if (onClose) onClose();
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to create post."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div>
-      {/* User Info */}
-      <div className="flex gap-4 items-center">
-        <div className="relative">
-          <img
-            className="w-15 h-15 rounded-full"
-            alt="User"
-            src={
-              profile.profilePic
-            }
-          />
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-3 items-center">
+        <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-xl font-bold">
+          {(user?.name || "U").charAt(0).toUpperCase()}
         </div>
-        <div className="text-2xl">{profile.name}</div>
+        <div className="text-xl font-semibold">{user?.name || "You"}</div>
       </div>
 
-      {/* Textarea */}
-      <div>
-        <textarea
-          cols={50}
-          rows={5}
-          placeholder="What do you want to talk about?"
-          className="my-3 outline-0 text-xl p-2 w-full border rounded"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        ></textarea>
-      </div>
-
-      {/* Image Preview */}
-      {previewUrl && (
-        <div>
-          <img className="w-20 h-20 rounded-xl" src={previewUrl} alt="Preview" />
+      {error && (
+        <div role="alert" className="text-sm bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2">
+          {error}
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex justify-between">
-        <div className="my-2">
-          <label className="cursor-pointer" htmlFor="inputFile">
-            <InsertPhotoIcon sx={{ color: "green" }} />
-          </label>
-          <input
-            type="file"
-            className="hidden"
-            id="inputFile"
-            onChange={handleFileChange}
-          />
+      <textarea
+        rows={5}
+        placeholder="What do you want to talk about?"
+        className="my-2 outline-none text-base p-3 w-full border border-gray-300 rounded-lg focus:border-blue-700"
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        maxLength={3000}
+      />
+
+      {previewUrl && (
+        <div>
+          <img className="max-h-32 rounded-xl" src={previewUrl} alt="Preview" />
         </div>
-        <div
+      )}
+
+      <div className="flex justify-between items-center mt-2">
+        <label className="cursor-pointer flex items-center gap-2 text-sm text-gray-600" htmlFor="inputFile">
+          <InsertPhotoIcon sx={{ color: "green" }} /> Add image
+        </label>
+        <input type="file" accept="image/*" className="hidden" id="inputFile" onChange={handleFileChange} />
+
+        <button
+          type="button"
           onClick={handlePost}
-          className="bg-blue-950 text-white py-1 px-3 cursor-pointer rounded-2xl h-fit items-center"
+          disabled={submitting}
+          className="bg-blue-950 hover:bg-blue-900 disabled:bg-blue-300 text-white py-2 px-5 cursor-pointer rounded-2xl"
         >
-          Post
-        </div>
+          {submitting ? "Posting..." : "Post"}
+        </button>
       </div>
     </div>
   );

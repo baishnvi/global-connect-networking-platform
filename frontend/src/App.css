@@ -1,7 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&display=swap');
-
-body{
-  font-family: "Brygada 1918", serif;
-  font-optical-sizing: auto;
-  font-style: normal;
+/* Use a fast system font stack instead of a render-blocking external @import. */
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }

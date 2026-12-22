@@ -1,103 +1,146 @@
-import React, { useState } from 'react'
-import Card from './Card'
-import ThumbUpIcon from '@mui/icons-material/ThumbUp';
-import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
-import CommentIcon from '@mui/icons-material/Comment';
-import SendIcon from '@mui/icons-material/Send';
+import { useState } from "react";
+import Card from "./Card";
+import ThumbUpIcon from "@mui/icons-material/ThumbUp";
+import ThumbUpOutlinedIcon from "@mui/icons-material/ThumbUpOutlined";
+import CommentIcon from "@mui/icons-material/Comment";
+import DeleteIcon from "@mui/icons-material/Delete";
+import { Link } from "react-router-dom";
+import { resolveMediaUrl } from "../lib/axios";
+import { timeAgo } from "../lib/format";
 
-const Post = () => {
-    const [seeMore, setSeeMore] = useState(false);
-    const [comment, setComment] = useState(false);
-    const handleSendComment = (e) => {
-        e.preventDefault();
+const Avatar = ({ user, size = "w-12 h-12" }) => {
+  const name = user?.name || "User";
+  if (user?.profilePic) {
+    return <img src={resolveMediaUrl(user.profilePic)} alt={name} className={`rounded-full ${size} object-cover border border-gray-200`} />;
+  }
+  return (
+    <div className={`rounded-full ${size} bg-blue-100 text-blue-800 flex items-center justify-center font-bold shrink-0`}>
+      {name.charAt(0).toUpperCase()}
+    </div>
+  );
+};
 
+const Post = ({ post, currentUserId, onLike, onComment, onDelete }) => {
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const likes = Array.isArray(post.likes) ? post.likes : [];
+  const comments = Array.isArray(post.comments) ? post.comments : [];
+  const liked = likes.some((like) => String(like.user?._id || like.user) === String(currentUserId));
+  const author = post.user || {};
+  const isOwner = String(author._id || author) === String(currentUserId);
+
+  const handleComment = async (event) => {
+    event.preventDefault();
+    const text = commentText.trim();
+    if (!text || submitting) return;
+    setSubmitting(true);
+    try {
+      await onComment(post._id, text);
+      setCommentText("");
+    } finally {
+      setSubmitting(false);
     }
+  };
 
-    const desc = `Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut vel nisl fringilla, sagittis dolor elementum, imperdiet turpis. Sed facilisis mattis hendrerit. Praesent id felis ante. Nullam est nunc, sollicitudin at iaculis id, semper id nisl. Aliquam ac ex non quam vulputate molestie.`
+  return (
+    <Card padding={0}>
+      <div className="flex gap-3 p-4 items-start">
+        <Link to={author._id ? `/profile/${author._id}` : "/profile"}>
+          <Avatar user={author} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link to={author._id ? `/profile/${author._id}` : "/profile"} className="text-lg font-semibold hover:underline block truncate">
+            {author.name || "Global Connect user"}
+          </Link>
+          <div className="text-xs text-gray-500">{timeAgo(post.createdAt)}</div>
+        </div>
+        {isOwner && onDelete && (
+          <button
+            type="button"
+            onClick={() => onDelete(post._id)}
+            className="text-gray-400 hover:text-red-600 p-1"
+            aria-label="Delete post"
+            title="Delete post"
+          >
+            <DeleteIcon fontSize="small" />
+          </button>
+        )}
+      </div>
 
+      {post.content && <div className="text-base px-4 pb-3 whitespace-pre-line break-words">{post.content}</div>}
 
-    return (
-        <Card paddinf={0}>
-            <div className='flex gap-3 p-4'>
-                <div className='w-12 h-12 roundex-xl'>
-                    <img src='https://static.vecteezy.com/system/resources/previews/000/439/863/non_2x/vector-users-icon.jpg'
-                        className='rounded-4xl w-12 h-12 border-white border-2 cursor-pointer' />
+      {post.image && (
+        <div className="w-full max-h-[420px] overflow-hidden bg-gray-50">
+          <img className="w-full max-h-[420px] object-contain" src={resolveMediaUrl(post.image)} alt="Post attachment" />
+        </div>
+      )}
+
+      <div className="my-2 px-4 py-2 flex justify-between items-center text-sm text-gray-600">
+        <div className="flex gap-1 items-center">
+          <ThumbUpIcon sx={{ color: "blue", fontSize: 14 }} /> {likes.length} {likes.length === 1 ? "Like" : "Likes"}
+        </div>
+        <button type="button" className="flex gap-1 items-center hover:underline" onClick={() => setShowComments((v) => !v)}>
+          <CommentIcon sx={{ color: "green", fontSize: 14 }} /> {comments.length} {comments.length === 1 ? "Comment" : "Comments"}
+        </button>
+      </div>
+
+      <div className="flex p-1 border-t border-gray-100">
+        <button
+          type="button"
+          onClick={() => onLike(post._id)}
+          className="w-1/2 justify-center flex gap-2 items-center p-2 cursor-pointer hover:bg-gray-100 rounded-md"
+        >
+          {liked ? <ThumbUpIcon sx={{ fontSize: 20, color: "blue" }} /> : <ThumbUpOutlinedIcon sx={{ fontSize: 20, color: "gray" }} />}
+          <span>{liked ? "Liked" : "Like"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowComments((v) => !v)}
+          className="w-1/2 justify-center flex gap-2 items-center p-2 cursor-pointer hover:bg-gray-100 rounded-md"
+        >
+          <CommentIcon sx={{ fontSize: 20, color: "green" }} /> <span>Comment</span>
+        </button>
+      </div>
+
+      {showComments && (
+        <div className="p-4 w-full border-t border-gray-100">
+          <form className="w-full flex gap-2 mb-3" onSubmit={handleComment}>
+            <input
+              placeholder="Add a comment"
+              className="w-full border border-gray-300 py-2 px-4 rounded-3xl focus:outline-none focus:border-blue-700 text-sm"
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              maxLength={1000}
+            />
+            <button
+              type="submit"
+              disabled={submitting || !commentText.trim()}
+              className="cursor-pointer bg-blue-800 hover:bg-blue-900 disabled:bg-blue-300 text-white rounded-3xl py-1 px-4 text-sm"
+            >
+              {submitting ? "..." : "Send"}
+            </button>
+          </form>
+
+          {comments.length === 0 && <div className="text-sm text-gray-500">No comments yet. Be the first to comment.</div>}
+
+          <div className="space-y-3">
+            {comments.map((comment) => (
+              <div key={comment._id || `${comment.user}-${comment.date}`} className="flex gap-3">
+                <Avatar user={comment.user} size="w-9 h-9" />
+                <div className="bg-gray-100 rounded-xl px-3 py-2 text-sm min-w-0">
+                  <div className="font-semibold">{comment.user?.name || "User"}</div>
+                  <div className="break-words">{comment.text}</div>
+                  <div className="text-xs text-gray-400">{timeAgo(comment.date || comment.createdAt)}</div>
                 </div>
-                <div>
-                    <div className='text-lg font-semibold'>Dummy USer</div>
-                    <div className='text-xs text-gray-500'>SDE-II Eng. @Amazon</div>
-                </div>
-            </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+};
 
-            <div className='text-md p-4 my-3 whitespace-pre-line flex-grow'>
-                {seeMore ? desc : `${desc.slice(0, 50)}.....`}
-                <span onClick={() => setSeeMore(prev => !prev)} className='cursor-pointer text-blue-800'>{seeMore ? "See Less" : "See More"}</span>
-            </div>
-
-            <div className='w-[100%] h-[300px]'>
-                <img className='w-full h-full'
-                    src='https://www.researchgate.net/publication/301228264/figure/fig1/AS:350333063712768@1460537319812/Social-media-networks-Sourcehttp-wwwcyberneticsltdcom-services-w.png' />
-            </div>
-
-            <div className='my-2 p-4 flex justify-between items-center'>
-                <div className='flex gap-1 items-center'>
-                    <ThumbUpIcon sx={{ color: "blue", fontSize: 12 }} /> <div className='text-sm text-gray-600'>1 Likes</div>
-                </div>
-                <div className='flex gap-1 items-center'>
-                    <CommentIcon sx={{ color: "green", fontSize: 12 }} /> <div className='text-sm text-gray-600'>2 Comments</div>
-                </div>
-            </div>
-
-            <div className='flex p-1'>
-                <div className='w-[33%] justify-center flex gap-2 items-center border-r-1 border-gray-100 p-2 cursor-pointer hover:bg-gray-100'>
-                    <ThumbUpIcon sx={{ fontSize: 22, color: "blue" }} /> <span> Like</span>
-                </div>
-
-                <div onClick={()=>setComment(true)} className='w-[33%] justify-center flex gap-2 items-center border-r-1 border-gray-100 p-2 cursor-pointer hover:bg-gray-100'>
-                    <CommentIcon sx={{ fontSize: 22, color: "green" }} /> <span> Comment</span>
-                </div>
-
-                <div className='w-[33%] justify-center flex gap-2 items-center border-r-1 border-gray-100 p-2 cursor-pointer hover:bg-gray-100'>
-                    <SendIcon sx={{ fontSize: 22, color: "orange" }} /> <span> Share</span>
-                </div>
-            </div>
-
-            {/* Comment Section */}
-            {
-                comment && <div className='p-4 w-full'>
-                    <div className='flex gap-2 items-center jus'>
-                        <img className='rounded-full w-12 h-12 border-2 border-white cursor-pointer'
-                            src='https://static.vecteezy.com/system/resources/previews/000/439/863/non_2x/vector-users-icon.jpg' />
-                        <form className='w-full flex gap-2' onSubmit={handleSendComment}>
-                            <input placeholder='Add a comment' className='w-full border-1 py-3 px-5 rounded-3xl hover:bg-gray-100' />
-                            <button type='submit' className='cursor-pointer bg-blue-800 text-white rounded-3xl py-1 px-3'>Send</button>
-                        </form>
-                    </div>
-                    {/* Add comment section */}
-                    <div className='w-full p-4 '>
-                        <div className='my-4'>
-                            <div className='flex gap-3'>
-                                <img className='rounded-full w-10 h-10 border-2 border-white cursor-pointer'
-                                    src='https://static.vecteezy.com/system/resources/previews/000/439/863/non_2x/vector-users-icon.jpg' />
-
-                                <div className='cursor-pointer'>
-                                    <div className='text-md'>Dummy User</div>
-                                    <div className='text-sm text-gray-500'>@Amazon SDE-II</div>
-                                </div>
-                            </div>
-
-                            <div className='px-11 my-2'>
-                                Well done!!
-                            </div>
-                        </div>
-
-
-                    </div>
-                </div>
-            }
-        </Card>
-    )
-}
-
-export default Post
-
+export default Post;

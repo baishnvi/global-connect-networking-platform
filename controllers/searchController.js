@@ -1,43 +1,47 @@
+const User = require('../models/User');
+const Job = require('../models/Job');
+const Post = require('../models/Post');
 
-const User = require("../models/User");
-const Job = require("../models/Job");
-const Post = require("../models/Post");
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// GET /api/search?query=&skills=&location=
 exports.globalSearch = async (req, res) => {
   try {
-    const { query, skills, location, experience } = req.query;
+    const { query, skills, location } = req.query;
 
-    const userQuery = {};
-    const jobQuery = {};
+    const userQuery = { _id: { $ne: req.user?._id } };
+    const jobQuery = { status: 'open' };
     const postQuery = {};
 
-    if (query) {
-      userQuery.name = { $regex: query, $options: "i" };
-      jobQuery.title = { $regex: query, $options: "i" };
-      postQuery.content = { $regex: query, $options: "i" };
+    if (query && String(query).trim()) {
+      const rx = new RegExp(escapeRegex(String(query).trim()), 'i');
+      userQuery.$or = [{ name: rx }, { bio: rx }, { company: rx }, { skills: rx }];
+      jobQuery.title = rx;
+      postQuery.content = rx;
     }
 
-    if (skills) {
-      const skillArray = skills.split(",");
-      userQuery.skills = { $in: skillArray };
-      jobQuery.skills = { $in: skillArray };
+    if (skills && String(skills).trim()) {
+      const skillArray = String(skills).split(',').map((s) => s.trim()).filter(Boolean);
+      userQuery.skills = { $in: skillArray.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) };
+      jobQuery.skills = { $in: skillArray.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) };
     }
 
-    if (location) {
-      userQuery.location = { $regex: location, $options: "i" };
-      jobQuery.location = { $regex: location, $options: "i" };
+    if (location && String(location).trim()) {
+      const rx = new RegExp(escapeRegex(String(location).trim()), 'i');
+      userQuery.location = rx;
+      jobQuery.location = rx;
     }
 
-    if (experience) {
-      userQuery.experience = { $gte: Number(experience) };
-    }
+    const [users, jobs, posts] = await Promise.all([
+      // Never return password hashes (the original query leaked them).
+      User.find(userQuery).select('name bio skills location company profilePic connections').limit(30),
+      Job.find(jobQuery).populate('postedBy', 'name profilePic').limit(30),
+      Post.find(postQuery).populate('user', 'name profilePic').sort({ createdAt: -1 }).limit(30),
+    ]);
 
-    const users = await User.find(userQuery);
-    const jobs = await Job.find(jobQuery);
-    const posts = await Post.find(postQuery);
-
-    res.json({ users, jobs, posts });
+    return res.json({ users, jobs, posts });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('globalSearch error:', err);
+    return res.status(500).json({ error: 'Search failed' });
   }
 };

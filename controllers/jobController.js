@@ -1,112 +1,136 @@
-const Job = require("../models/Job");
+const Job = require('../models/Job');
 
-//  Create a new job
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const parseSkills = (skills) => {
+  if (Array.isArray(skills)) return skills.map((s) => String(s).trim()).filter(Boolean);
+  if (typeof skills === 'string') return skills.split(',').map((s) => s.trim()).filter(Boolean);
+  return [];
+};
+
+// Create a new job
 exports.createJob = async (req, res) => {
   try {
-    const { title, description, skills, location } = req.body;
+    const { title, description, location } = req.body;
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: 'Job title is required' });
+    }
+    if (!description || !String(description).trim()) {
+      return res.status(400).json({ error: 'Job description is required' });
+    }
 
     const job = await Job.create({
-      title,
-      description,
-      skills,
-      location,
-      postedBy: req.user._id, // requires auth middleware
+      title: String(title).trim().slice(0, 150),
+      description: String(description).trim().slice(0, 5000),
+      skills: parseSkills(req.body.skills),
+      location: location ? String(location).trim().slice(0, 150) : '',
+      postedBy: req.user._id,
     });
 
-    res.status(201).json(job);
+    return res.status(201).json(job);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('createJob error:', err);
+    return res.status(500).json({ error: 'Could not create job' });
   }
 };
 
-//  Get all jobs (with optional filters)
+// Get all jobs (with optional filters)
 exports.getJobs = async (req, res) => {
   try {
-    const { search, location, skills } = req.query;
+    const { search, location, skills, status } = req.query;
     const query = {};
 
-    if (search) {
-      query.title = { $regex: search, $options: "i" };
+    if (search && String(search).trim()) {
+      query.title = { $regex: escapeRegex(String(search).trim()), $options: 'i' };
+    }
+    if (location && String(location).trim()) {
+      query.location = { $regex: escapeRegex(String(location).trim()), $options: 'i' };
+    }
+    if (skills && String(skills).trim()) {
+      const list = String(skills).split(',').map((s) => s.trim()).filter(Boolean);
+      query.skills = { $in: list.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) };
+    }
+    if (status === 'open' || status === 'closed') {
+      query.status = status;
     }
 
-    if (location) {
-      query.location = { $regex: location, $options: "i" };
-    }
-
-    if (skills) {
-      query.skills = { $in: skills.split(",") };
-    }
-
-    const jobs = await Job.find(query).populate("postedBy", "name email");
-    res.json(jobs);
+    const jobs = await Job.find(query).populate('postedBy', 'name email profilePic').sort({ createdAt: -1 }).limit(200);
+    return res.json(jobs);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('getJobs error:', err);
+    return res.status(500).json({ error: 'Could not load jobs' });
   }
 };
 
-//  Apply for a job
+// Apply for a job
 exports.applyJob = async (req, res) => {
   try {
     const job = await Job.findById(req.params.id);
-    if (!job) return res.status(404).json({ error: "Job not found" });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    if (job.status === 'closed') return res.status(400).json({ error: 'This job is closed' });
 
-    //Prevent duplicate applications
-    if (job.applicants.includes(req.user._id)) {
-      return res.status(400).json({ error: "Already applied" });
+    if (job.applicants.some((id) => String(id) === String(req.user._id))) {
+      return res.status(400).json({ error: 'Already applied' });
     }
-    // Prevent applying to own job
-    if (job.postedBy.toString() === req.user._id.toString()) {
+    if (job.postedBy && String(job.postedBy) === String(req.user._id)) {
       return res.status(400).json({ error: "You can't apply to your own job" });
     }
 
-
     job.applicants.push(req.user._id);
     await job.save();
-
-    //   res.json({ message: "Applied successfully" });
-    // } catch (err) {
-    //   res.status(500).json({ error: err.message });
-    // }
-    res.status(200).json({ message: 'Applied successfully' });
+    return res.status(200).json({ message: 'Applied successfully' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('applyJob error:', err);
+    return res.status(500).json({ error: 'Could not apply for job' });
   }
 };
 
-//  Save a job
+// Save (bookmark) a job
 exports.saveJob = async (req, res) => {
   try {
     const job = await Job.findById(req.params.id);
-    if (!job) return res.status(404).json({ error: "Job not found" });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
 
-    if (job.savedBy.includes(req.user._id)) {
-      return res.status(400).json({ error: "Already saved" });
+    if (job.savedBy.some((id) => String(id) === String(req.user._id))) {
+      return res.status(400).json({ error: 'Already saved' });
     }
 
     job.savedBy.push(req.user._id);
     await job.save();
-
-    res.json({ message: "Job saved successfully" });
+    return res.json({ message: 'Job saved successfully' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('saveJob error:', err);
+    return res.status(500).json({ error: 'Could not save job' });
   }
 };
 
-//  Close a job
+// Unsave a job
+exports.unsaveJob = async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id);
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    job.savedBy = job.savedBy.filter((id) => String(id) !== String(req.user._id));
+    await job.save();
+    return res.json({ message: 'Job removed from saved list' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not update saved job' });
+  }
+};
+
+// Close a job
 exports.closeJob = async (req, res) => {
   try {
     const job = await Job.findById(req.params.id);
-    if (!job) return res.status(404).json({ error: "Job not found" });
+    if (!job) return res.status(404).json({ error: 'Job not found' });
 
-    if (job.postedBy.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: "Not authorized" });
+    if (String(job.postedBy) !== String(req.user._id)) {
+      return res.status(403).json({ error: 'Not authorized' });
     }
 
-    job.status = "closed";
+    job.status = 'closed';
     await job.save();
-
-    res.json({ message: "Job closed successfully" });
+    return res.json({ message: 'Job closed successfully' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Could not close job' });
   }
 };
