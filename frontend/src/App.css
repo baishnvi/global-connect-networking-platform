@@ -4,3 +4,86 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* ---------- Landing page animations ---------- */
+@keyframes gc-dash {
+  to {
+    stroke-dashoffset: -260;
+  }
+}
+
+@keyframes gc-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes gc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes gc-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -16px, 0);
+  }
+}
+
+@keyframes gc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gc-dash {
+  stroke-dasharray: 10 16;
+  animation: gc-dash 6s linear infinite;
+}
+
+.gc-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gc-pulse 2.6s ease-in-out infinite;
+}
+
+.gc-float {
+  animation: gc-float 4.5s ease-in-out infinite;
+}
+
+.gc-float-slow {
+  animation: gc-float-slow 9s ease-in-out infinite;
+}
+
+.gc-fade-up {
+  animation: gc-fade-up 0.7s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-dash,
+  .gc-pulse,
+  .gc-float,
+  .gc-float-slow,
+  .gc-fade-up {
+    animation: none;
+  }
+}
