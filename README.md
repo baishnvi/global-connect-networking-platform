@@ -2,6 +2,27 @@
 
 A MERN networking platform where users connect with professionals, share skills, post updates, message each other, and discover jobs.
 
+## 🚀 Live Demo
+
+| | |
+|---|---|
+| **Live URL** | https://alternative-specially-euro-about.trycloudflare.com |
+| **Demo Gmail** | `demo@gmail.com` |
+| **Demo Password** | `Demo@1234` |
+
+> ℹ️ The live link is served through a Cloudflare quick tunnel from the local production build (`NODE_ENV=production` serving `frontend/dist` + API). It may go offline if the tunnel/host machine restarts; on a permanent host (Render), the same single service serves the app and API.
+
+## 📸 Live Screenshots
+
+### Landing page
+![Landing page](docs/screenshots/landing.png)
+
+### Feed (logged in as demo user)
+![Feed](docs/screenshots/feed.png)
+
+### Profile (demo user)
+![Profile](docs/screenshots/profile.png)
+
 ## Architecture
 
 | Layer | Tech | Location |
