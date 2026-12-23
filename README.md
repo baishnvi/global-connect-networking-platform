@@ -19,9 +19,6 @@ A modern MERN networking platform where users connect with professionals, share 
 
 ## 📸 Project Screenshots
 
-### Live Home Page
-![Global Connect live home page](docs/screenshots/live-home.png)
-
 ### Landing Page
 ![Landing page](docs/screenshots/landing.png)
 
