@@ -6,7 +6,7 @@ A modern MERN networking platform where users connect with professionals, share 
 
 ## 🚀 Live Demo
 
-🔗 **Live Link:** https://global-connect-networking-platform-doty.onrender.com
+🔗 **Live Link:** https://alternative-specially-euro-about.trycloudflare.com
 
 ### 🔑 Demo Credentials
 
